@@ -42,3 +42,7 @@ named `<model>-hero.png`, `-left.png`, `-right.png`, `-case.png` (model: `1`, `2
 - Protocol knowledge comes from the LibrePods documentation.
 
 Independent project, not affiliated with or endorsed by Apple. AirPods and iPhone are trademarks of Apple Inc.
+
+## License
+
+GPL-3.0-only, see [LICENSE](LICENSE).
