@@ -126,7 +126,7 @@ window.pods scrollbar > range > trough > slider { background: var(--faint); opac
 
 /* sheets and alerts */
 window.pods dialog > floating-sheet > sheet, window.pods dialog > bottom-sheet > sheet, window.pods dialog bottom-sheet > sheet { background: var(--solid); color: var(--text); border: none; border-radius: 34px 34px 0 0; box-shadow: 0 -10px 50px rgba(0,0,0,.28); outline: none; }
-window.pods dialog.alert > floating-sheet > sheet { border-radius: 28px; }
+window.pods dialog.alert floating-sheet > sheet { background: var(--solid); color: var(--text); border: none; border-radius: 28px; box-shadow: 0 12px 50px rgba(0,0,0,.30); }
 .sheetbody { padding: 9px 18px 28px 18px; }
 .sheetbody .tile { box-shadow: none; }
 .grabber { min-width: 38px; min-height: 5px; border-radius: 99px; background: var(--fill); }
@@ -182,3 +182,18 @@ window.pods.greeting { border-radius: 40px; }
 .greeting-body { padding: 26px 20px 24px 20px; }
 button.chip.small, button.chip.small:hover { padding: 8px 4px; font-size: 12.5px; }
 window.pods scrolledwindow.sheetscroll { border-radius: 34px 34px 0 0; }
+button.tool, button.tool:hover { min-width: 44px; min-height: 44px; padding: 0; border-radius: 99px; border: 1px solid var(--edge); background: var(--tile); color: var(--text); box-shadow: 0 6px 20px var(--lift); transition: transform 200ms cubic-bezier(.3,1.6,.6,1); }
+button.tool:active { transform: scale(.9); }
+.step.done { background: var(--green, #30d158); }
+.step { min-width: 28px; min-height: 28px; border-radius: 99px; background: var(--blue); color: #fff; font-weight: 700; font-size: 14px; }
+.phone-status { font-size: 15px; font-weight: 600; color: var(--dim); }
+.phone-status.good { color: var(--green); }
+popover.sound > contents, popover.sound > arrow { background: var(--solid); color: var(--text); border: 1px solid var(--edge); box-shadow: 0 10px 30px var(--lift); }
+popover.sound > contents { padding: 16px; border-radius: 22px; }
+menubutton.tool, menubutton.tool:hover { min-width: 0; min-height: 0; padding: 0; border: none; background: none; box-shadow: none; }
+menubutton.tool > button, menubutton.tool > button:hover, menubutton.tool > button:checked { min-width: 44px; min-height: 44px; padding: 0; border-radius: 99px; border: 1px solid var(--edge); background: var(--tile); color: var(--text); box-shadow: 0 6px 20px var(--lift); }
+button.puck, button.puck:hover { min-width: 56px; min-height: 56px; padding: 0; border-radius: 99px; border: none; background: var(--fill); color: var(--text); box-shadow: none; transition: transform 200ms cubic-bezier(.3,1.6,.6,1), background 200ms; }
+button.puck:active { transform: scale(.88); background: var(--blue); color: #fff; }
+button.puck.on, button.puck.on:hover { background: var(--red); color: #fff; }
+.puck-name { font-size: 12px; font-weight: 500; color: var(--dim); }
+popover.sound scale.thick > trough { box-shadow: none; background: var(--fill); }
