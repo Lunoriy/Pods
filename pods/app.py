@@ -13,6 +13,11 @@ from .store import Settings, Store  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def stamp():
+    """Changes with every update of the installed files"""
+    return max((os.stat(os.path.join(HERE, f)).st_mtime_ns for f in os.listdir(HERE) if f.endswith((".py", ".css"))), default=0)
+
+
 def parser():
     a = argparse.ArgumentParser(prog="pods", description="Control AirPods on Linux")
     a.add_argument("--mode", choices=[*p.MODES, "next"], help="switch noise control")
@@ -28,6 +33,7 @@ class App(Adw.Application):
         flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
         super().__init__(application_id=APP_ID, flags=flags | Gio.ApplicationFlags.NON_UNIQUE if demo else flags)
         self.demo, self.window, self.store = demo, None, None
+        self.stamp, self.renew = stamp(), False
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -64,6 +70,10 @@ class App(Adw.Application):
         self.show()
 
     def show(self):
+        if not (self.window and self.window.get_visible()) and stamp() != self.stamp:
+            self.renew = True               # updated while it ran in the background: main() starts the new version
+            self.quit()
+            return
         if not self.window:
             from .window import Window
             self.window = Window(self, self.store)
@@ -147,4 +157,8 @@ class App(Adw.Application):
 def main():
     args = parser().parse_args()        # answers --help and typos before GTK starts
     GLib.set_prgname(APP_ID)
-    sys.exit(App(args.demo).run(sys.argv))
+    app = App(args.demo)
+    code = app.run(sys.argv)
+    if app.renew:
+        os.execv(sys.executable, [sys.executable, "-m", "pods"] + ["--demo"] * args.demo)
+    sys.exit(code)

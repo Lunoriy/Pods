@@ -461,7 +461,7 @@ class Remote:
         elif self.phase == "holding":
             ahead = sum((r + (a - o) * s) ** 2 for r, a, o, s in zip(self.rest, self.at, self.origin, self.size)) ** .5
             # Lift right with the last big step. After a short rest or a tiny step, iOS sees no momentum.
-            arrived = self.lifting and not self.other_way and ahead < .6 * self.pace or self._drag()
+            arrived = self.lifting and not self.other_way and ahead < .8 * self.pace or self._drag()
             self.waited += self.lifting
             if self.lifting and now - self.since >= SHORTEST and (arrived or self.waited > 6):
                 self._lift()
