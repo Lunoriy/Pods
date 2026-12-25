@@ -74,8 +74,8 @@ named `<model>-hero.png`, `-left.png`, `-right.png`, `-case.png` (model: `1`, `2
 - Direct connection: 60 pictures per second and sound measured with an iPhone 13 on iOS 27 over Wi-Fi. The cable lost its
   connection once after 20 seconds for an unknown reason; Pods then went on over Wi-Fi by itself.
 - Bluetooth control: the Bluetooth connection is tested with a real iPhone, the clicks only with simulated input so far.
-- Do Not Disturb is verified with a real iPhone. Whether it is on shows after the first change, iOS has no way to ask.
-- Notifications, Control Center and volume buttons are tested with a simulated iPhone only so far.
+- The buttons for notifications, Control Center, volume and Do Not Disturb are verified with a real iPhone. Whether Do Not
+  Disturb is on shows after the first change, iOS has no way to ask.
 - The direct connection builds on pymobiledevice3 by doronz88 and contributors (GPL-3.0).
 - AirPods protocol knowledge comes from the LibrePods documentation. How iOS treats an absolute mouse, including the
   measured drag steps, comes from [phoneuse](https://github.com/bard58/phoneuse) and
