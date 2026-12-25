@@ -429,7 +429,8 @@ class RemoteTest(unittest.TestCase):
                 moves.append(steps.recv(99))
             except BlockingIOError:
                 break
-        self.assertGreaterEqual(256 - moves[-1][2], 3)  # full speed until it lets go: 12 points in 12 ms
+        ends = [256 - m[2] if m[2] else 0 for m in moves[-3:]]
+        self.assertGreaterEqual(sum(ends), 8, ends)     # full speed until it lets go: 3 steps, 12 points, in 12 ms
         hand.switcher()
         spin(1300)
         got = seen()
@@ -487,6 +488,7 @@ tell(state="devmode")
 for line in f:
     what = json.loads(line)
     if "end" in what: break
+    if "moon" in what: tell(focus=what["moon"]); continue
     if "lose" in what: tell(state="nophone", again=True); break
     tell(state="failed", text=json.dumps(what))
 """
@@ -607,6 +609,24 @@ class DirectTest(unittest.TestCase):
             self.assertGreater(spots[-1][2], 30000)
             self.assertEqual({round(s[1] / 65535, 2) for s in spots}, {x})
             self.assertFalse(spots[-1][3])
+
+    def test_focus(self):
+        import ast
+        with open(os.path.join(self.d.HERE, "direct_helper.py")) as f:              # its other parts need pymobiledevice3
+            part = next(n for n in ast.parse(f.read()).body if getattr(n, "name", "") == "focus")
+        names = {}
+        exec(compile(ast.Module([part], []), "helper", "exec"), names)
+        line = "Delivering active mode update: pid=794, activeModeIdentifier=%s, connection=<BSXPC>"
+        self.assertIs(names["focus"](line % "(null)"), False)
+        self.assertIs(names["focus"](line % "com.apple.donotdisturb.mode.default"), True)
+        self.assertIsNone(names["focus"]("Handling state update: (null)"))
+        self.direct.start()
+        spin(300)
+        self.assertIsNone(self.direct.focus)
+        for on in (True, False):
+            self.direct.send(moon=on)
+            spin(200)
+            self.assertIs(self.direct.focus, on)
 
     def test_loudness(self):
         try:

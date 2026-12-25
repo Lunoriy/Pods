@@ -124,6 +124,7 @@ class Direct:
         self.proc = self.old = self.sock = None
         self.timer, self.decoder, self.backlog, self.lock = 0, 0, [], threading.Lock()
         self.shape, self.rotation, self.cable, self.silent = None, 0, False, False
+        self.focus = None                   # Do Not Disturb, unknown until it changes for the first time
         self.fingers, self.spot, self.pressed, self.modifiers, self.typing = 0, (0, 0), [], 0, False
         self.version, self.again, self.volume, self.muted = "", False, 1.0, False
 
@@ -239,6 +240,9 @@ class Direct:
         if "silent" in what:
             self.silent = what["silent"]
             self.on_change()
+        if "focus" in what:
+            self.focus = what["focus"]
+            self.on_change()
 
     # -- pictures and sound
     @staticmethod
@@ -348,7 +352,7 @@ class Direct:
         for line in filter(None, (pipeline, sound)):
             line.set_state(gst().State.NULL)
         self.paintable = None
-        self.fingers, self.pressed, self.modifiers, self.typing, self.silent = 0, [], 0, False, False
+        self.fingers, self.pressed, self.modifiers, self.typing, self.silent, self.focus = 0, [], 0, False, False, None
 
     # -- touches, positions are fractions of the picture
     def _touch(self, down, move=False):

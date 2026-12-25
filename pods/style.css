@@ -195,5 +195,6 @@ menubutton.tool > button, menubutton.tool > button:hover, menubutton.tool > butt
 button.puck, button.puck:hover { min-width: 56px; min-height: 56px; padding: 0; border-radius: 99px; border: none; background: var(--fill); color: var(--text); box-shadow: none; transition: transform 200ms cubic-bezier(.3,1.6,.6,1), background 200ms; }
 button.puck:active { transform: scale(.88); background: var(--blue); color: #fff; }
 button.puck.on, button.puck.on:hover { background: var(--red); color: #fff; }
+button.puck.moon, button.puck.moon:hover { background: #5e5ce6; color: #fff; }
 .puck-name { font-size: 12px; font-weight: 500; color: var(--dim); }
 popover.sound scale.thick > trough { box-shadow: none; background: var(--fill); }

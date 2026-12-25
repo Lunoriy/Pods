@@ -494,6 +494,7 @@ class PhonePage(Gtk.Box):
         self.apps = icon_button("apps", "Open apps (Ctrl+2)", lambda: self.steer.switcher(), "tool")
         self.bell = icon_button("bell", "Notifications (Ctrl+3)", lambda: self.steer.notifications(), "tool")
         self.center = icon_button("sliders", "Control Center (Ctrl+4)", lambda: self.steer.control_center(), "tool")
+        self.focus = None
         self.loud = self._loudness()
         self.help = icon_button("tap", "Help with control", self.setup, "tool")
         self.flip = icon_button("flip", "Clicks land on the wrong side? Turn them around", self._flip, "tool")
@@ -524,6 +525,11 @@ class PhonePage(Gtk.Box):
         self.help.set_visible(live and ready and not slow and not d.on)
         for w in self.here:
             w.set_visible(d.on)
+        if d.on and d.focus != self.focus:          # the iPhone confirmed it
+            self.window.toast("Do Not Disturb is on." if d.focus else "Do Not Disturb is off.")
+        self.focus = d.focus
+        (self.moon.add_css_class if d.focus else self.moon.remove_css_class)("moon")
+        self.moon.set_tooltip_text({None: "Turn Do Not Disturb on or off", True: "Do Not Disturb is on", False: "Do Not Disturb is off"}[d.focus])
         if self.steps:
             self._progress()
         if self.status:
@@ -562,7 +568,7 @@ class PhonePage(Gtk.Box):
         quieter, _b = puck("quiet", "Quieter", lambda: self._volume_button("volume-down", -1))
         louder, _b = puck("speaker", "Louder", lambda: self._volume_button("volume-up", 1))
         mute, self.mute = puck("mute", "Mute", lambda: self._set_loud(self.direct.volume, not self.direct.muted))
-        disturb, _b = puck("moon", "Do Not\nDisturb", lambda: self.device.button("do-not-disturb"))
+        disturb, self.moon = puck("moon", "Do Not\nDisturb", lambda: self.device.button("do-not-disturb"))
         self.here = (self.scale, mute, disturb)
         pucks = box(H, quieter, louder, mute, disturb, spacing=6, homogeneous=True)
         menu = Gtk.Popover(child=box(V, self.scale, pucks, spacing=16, width_request=290), css_classes=["sound"], position=Gtk.PositionType.TOP)

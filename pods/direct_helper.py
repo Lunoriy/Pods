@@ -30,6 +30,7 @@ from pymobiledevice3.remote.userspace_tunnel import UserspaceRsdTunnel, Userspac
 from pymobiledevice3.services.amfi import AmfiService
 from pymobiledevice3.services.cryptexd import fetch_cryptex_ddi
 from pymobiledevice3.services.mobile_image_mounter import auto_mount
+from pymobiledevice3.services.os_trace import OsTraceService
 
 JSON, KEY, PICTURE, SOUND = range(4)
 OLDEST = Version("27.0")
@@ -53,6 +54,13 @@ def annex_b(data):
         out.append(data[i + 4:i + 4 + size])
         i += 4 + size
     return out
+
+
+def focus(line):
+    """Whether a line of the log says that Do Not Disturb or another focus is on now, None if it is about something else"""
+    _, found, rest = line.partition("Delivering active mode update:")
+    _, found, mode = rest.partition("activeModeIdentifier=")
+    return not mode.startswith(("(null)", "<")) if found else None
 
 
 def plugged(root="/sys/bus/usb/devices"):
@@ -83,7 +91,7 @@ class Screen(ScreenStreamServer):
 
     def __init__(self, rsd, out):
         super().__init__(rsd)
-        self.out, self.todo, self.some = out, deque(), asyncio.Event()
+        self.out, self.todo, self.some, self._rsd, self.focus = out, deque(), asyncio.Event(), rsd, None
 
     def give(self, what):
         """Only the newest of several waiting finger positions counts."""
@@ -168,6 +176,23 @@ class Screen(ScreenStreamServer):
                 await asyncio.wait_for(self._ensure_audio_stream(), 10)
             wait = min(60, wait * 2)
 
+    async def _moon(self):
+        """There is no way to ask for Do Not Disturb, but its service writes every change to the log. Only that service is read."""
+        while True:
+            with contextlib.suppress(Exception):
+                async with contextlib.AsyncExitStack() as stack:
+                    ask, read = OsTraceService(self._rsd), OsTraceService(self._rsd)
+                    stack.push_async_callback(ask.close)
+                    stack.push_async_callback(read.close)
+                    names = (await asyncio.wait_for(ask.get_pid_list(), 10))["Payload"]
+                    pid = next(int(k) for k, v in names.items() if v.get("ProcessName") == "donotdisturbd")
+                    async for entry in read.syslog(pid=pid):
+                        on = focus(str(entry.message))
+                        if on is not None and on != self.focus:
+                            self.focus = on
+                            self.out.tell(focus=on)
+            await asyncio.sleep(5)
+
     def _shape(self):
         self.out.tell(shape=self._display_size, rotation=self._display_rotation)
 
@@ -192,7 +217,7 @@ class Screen(ScreenStreamServer):
                 raise Tell("locked", 4) from None
             tasks += [asyncio.create_task(c) for c in (
                 self._hands(), self._stall_watchdog(), self._decoder_refresh_loop(), self._keep_awake_loop(),
-                self._display_monitor_loop(), self._ears())]
+                self._display_monitor_loop(), self._ears(), self._moon())]
             ends = [tasks[0], tasks[2], asyncio.create_task(self._device_disconnected.wait())]
             if serial:
                 ends.append(asyncio.create_task(self._cable(serial)))
