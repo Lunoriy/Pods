@@ -3,7 +3,7 @@ import time
 
 from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk, Pango
 
-from . import audio, phone, protocol as p
+from . import audio, direct, phone, protocol as p, remote
 from .widgets import Backdrop, Code, Gallery, Icon, Modes, Phone, Ring, Selector, glyph, picture, tint
 
 MODE_NAMES = {p.OFF: "Off", p.TRANSPARENCY: "Transparency", p.ADAPTIVE: "Adaptive", p.ANC: "Noise Cancel­lation"}
@@ -470,36 +470,261 @@ class PhonePage(Gtk.Box):
     def __init__(self, window):
         super().__init__(orientation=V, spacing=14, margin_top=60, margin_bottom=24, margin_start=20, margin_end=20)
         self.window = window
+        self.opened, self.steps, self.status = False, [], None
         self.mirror = phone.Mirror(self.update)
         self.share = phone.Exchange(self._file, self._text)
         self.screen = Phone()
-        self.screen.on_shape = window.fit_phone
+        self.screen.on_shape = self.shaped
         self.screen.set_vexpand(True)
         self.title = label("", "phone-title", xalign=.5)
         self.note = label("", "hero-sub", xalign=.5, wrap=True, justify=Gtk.Justification.CENTER)
         self.head = box(V, self.title, self.note, spacing=3)
-        self.full = Gtk.Button(css_classes=["pill", "quiet"], child=box(H, Icon("full", 18, 2.2), label("Full Screen"), spacing=7),
-                               tooltip_text="Full screen (F11)")
-        self.full.connect("clicked", lambda _b: window.fullscreen())
-        send = Gtk.Button(css_classes=["pill"], child=box(H, Icon("swap", 18, 2.2), label("Files"), spacing=7))
-        send.connect("clicked", lambda _b: self.exchange())
-        self.actions = box(H, self.full, send, spacing=10, halign=Gtk.Align.CENTER)
+        self.remote = remote.Remote(self.update)
+        self.remote.on_pair = self._pair
+        self.hand = remote.Hand(self.remote)
+        self.hand.turn, self.remote.other_way = window.store.settings["turn"], window.store.settings["other_way"]
+        self.direct = direct.Direct(self._direct)
+        self.touch = remote.Hand(self.direct)
+        self.touch.turn = window.store.settings["direct_turn"]
+        self.screen.on_idle_click = self.setup
+        self.offer = label("Control")
+        self.control = Gtk.Button(css_classes=["pill"], child=box(H, Icon("tap", 19, 2.1), self.offer, spacing=7))
+        self.control.connect("clicked", lambda _b: self.setup())
+        self.home = icon_button("home", "Home (Ctrl+1 or middle click)", lambda: self.device.home(), "tool")
+        self.apps = icon_button("apps", "Open apps (Ctrl+2)", lambda: self.steer.switcher(), "tool")
+        self.bell = icon_button("bell", "Notifications (Ctrl+3)", lambda: self.steer.notifications(), "tool")
+        self.center = icon_button("sliders", "Control Center (Ctrl+4)", lambda: self.steer.control_center(), "tool")
+        self.loud = self._loudness()
+        self.help = icon_button("tap", "Help with control", self.setup, "tool")
+        self.flip = icon_button("flip", "Clicks land on the wrong side? Turn them around", self._flip, "tool")
+        self.full = icon_button("full", "Full screen (F11)", window.fullscreen, "tool")
+        send = icon_button("swap", "Send files", self.exchange, "tool")
+        self.actions = box(H, self.control, self.home, self.apps, self.bell, self.center, self.loud, self.flip, self.help, self.full, send, spacing=8, halign=Gtk.Align.CENTER)
         for w in (self.head, self.screen, self.actions):
             self.append(w)
         self.update()
 
     def update(self):
-        m = self.mirror
-        live = m.state == "live"
-        self.screen.show(m.paintable if live else None)
+        m, d = self.mirror, self.direct
+        source = d if d.state == "live" else m
+        live = source.state == "live"
+        self.screen.show(source.paintable if live else None)
         self.head.set_visible(not live)
         self.full.set_visible(live)
-        self.title.set_label({"missing": "UxPlay is missing", "failed": "Receiver stopped"}.get(m.state, "Mirror iPhone"))
+        ready = d.on or self.remote.state == "ready"
+        self.screen.hand = self.steer if live and ready else None
+        self.screen.pinches = d.on
+        self.steer.shape(self.screen.wide)
+        for b in (self.home, self.apps, self.bell, self.center, self.loud):
+            b.set_visible(live and ready)
+        self.flip.set_visible(live and ready and self.screen.wide)
+        slow = live and not d.on and d.state not in ("off", "missing", "old", "failed")
+        self.offer.set_label("Make it smooth" if slow else "Control")
+        self.control.set_visible(not ready or slow)
+        self.help.set_visible(live and ready and not slow and not d.on)
+        for w in self.here:
+            w.set_visible(d.on)
+        if self.steps:
+            self._progress()
+        if self.status:
+            self.status.set_label(self._says() if self.steps else {"ready": f"✓ {self.remote.name} is connected", "waiting": "Waiting for your iPhone …"}.get(
+                self.remote.state, "Bluetooth is off or cannot act as a mouse"))
+            (self.status.add_css_class if ready else self.status.remove_css_class)("good")
+        if d.state not in ("off", "missing", "old", "nophone") or d.state == "nophone" and m.state != "missing" and not m.client and not ready:
+            self.title.set_label("Your iPhone" if d.state != "nophone" else "Mirror iPhone")
+            return self.note.set_label(self._says() if d.state != "nophone" else
+                                       "Plug your iPhone in, and it appears here.\n"
+                                       f"Or without a cable: Control Center → Screen Mirroring ⧉ → “{m.name}”.")
+        self.title.set_label({"missing": "UxPlay is missing", "failed": "Receiver stopped"}.get(
+            m.state, "Now start the picture" if ready else "Mirror iPhone"))
         self.note.set_label({
             "missing": "Install it with: sudo pacman -S uxplay",
             "failed": "Is UxPlay already running elsewhere? Switch to AirPods and back.",
         }.get(m.state, f"{m.client} is connecting …" if m.client else
+              ("✓ Bluetooth is connected, but it only carries your clicks.\n" if ready else "") +
               f"Open Control Center, tap Screen Mirroring ⧉ and choose “{m.name}”."))
+
+    # -- sound
+    def _loudness(self):
+        """Loudspeaker button with a panel like in Control Center. The wheel works on the button, too."""
+        keep = self.window.store.settings
+        self.direct.loud(keep["phone_volume"], keep["phone_muted"])
+        self.scale = Gtk.Scale.new_with_range(H, 0, 1, .0625)
+        self.scale.add_css_class("thick")
+        self.scale.set_draw_value(False)
+        self.scale.set_value(self.direct.volume)
+        self.scale.set_tooltip_text("Volume on this computer")
+
+        def puck(icon, text, action):
+            button = icon_button(icon, text, action, "puck", 25)
+            button.set_halign(Gtk.Align.CENTER)
+            return box(V, button, label(text, "puck-name", xalign=.5, justify=Gtk.Justification.CENTER), spacing=6, valign=Gtk.Align.START), button
+        quieter, _b = puck("quiet", "Quieter", lambda: self._volume_button("volume-down", -1))
+        louder, _b = puck("speaker", "Louder", lambda: self._volume_button("volume-up", 1))
+        mute, self.mute = puck("mute", "Mute", lambda: self._set_loud(self.direct.volume, not self.direct.muted))
+        disturb, _b = puck("moon", "Do Not\nDisturb", lambda: self.device.button("do-not-disturb"))
+        self.here = (self.scale, mute, disturb)
+        pucks = box(H, quieter, louder, mute, disturb, spacing=6, homogeneous=True)
+        menu = Gtk.Popover(child=box(V, self.scale, pucks, spacing=16, width_request=290), css_classes=["sound"], position=Gtk.PositionType.TOP)
+        self.sign = Icon("speaker", 21)
+        button = Gtk.MenuButton(child=self.sign, popover=menu, css_classes=["tool"], tooltip_text="Volume and Do Not Disturb",
+                                valign=Gtk.Align.CENTER)
+        wheel = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
+        wheel.connect("scroll", lambda _c, _dx, dy: self.scale.set_value(self.scale.get_value() - .0625 * dy) or True)
+        button.add_controller(wheel)
+        self.scale.connect("value-changed", lambda s: self._set_loud(s.get_value(), False))
+        self._set_loud(self.direct.volume, self.direct.muted, False)
+        return button
+
+    def _volume_button(self, name, way):
+        """One step here, and a press on the button of the iPhone"""
+        self.device.button(name)
+        if self.direct.on:
+            self.scale.set_value(self.scale.get_value() + .0625 * way)
+
+    def _set_loud(self, volume, muted, save=True):
+        self.direct.loud(volume, muted)
+        self.sign.set_name_("mute" if muted or volume == 0 else "speaker" if volume > .5 else "quiet")
+        (self.mute.add_css_class if muted else self.mute.remove_css_class)("on")
+        self.mute.set_tooltip_text("Sound on" if muted else "Mute")
+        if save:
+            self.window.store.settings.put("phone_volume", volume)
+            self.window.store.settings.put("phone_muted", muted)
+
+    # -- the direct connection, and AirPlay with Bluetooth as long as there is none
+    @property
+    def steer(self):
+        return self.touch if self.direct.on else self.hand
+
+    @property
+    def device(self):
+        return self.steer.remote
+
+    def _direct(self):
+        if self.direct.on:
+            self.hand.stop()
+            self.remote.stop()
+            self.mirror.stop()
+        elif self.opened:
+            self.touch.stop()
+            self.mirror.start()
+            self.remote.start()
+        if self.direct.state == "files" and self.window.store.settings["direct_files"]:
+            self.direct.send(files=1)
+        self.update()
+
+    def _says(self):
+        d = self.direct
+        return {
+            "nophone": "Waiting for your iPhone. Use a cable the first time.",
+            "replug": "Unplug the cable and plug it in again.",
+            "trust": "Unlock your iPhone and tap Trust.",
+            "devmode": "Turn on Developer Mode: Settings → Privacy & Security, at the very bottom.",
+            "files": "One download is left.",
+            "locked": "Unlock your iPhone.",
+            "busy": "An app is using the camera or microphone. Close it on your iPhone.",
+            "old": f"The direct connection needs iOS 27, this is {d.version}." if d.version else "The direct connection needs iOS 27.",
+            "preparing": "Preparing your iPhone … Keep it unlocked.",
+            "stream": "Connected, the picture is on its way …",
+            "live": f"✓ {d.name} is connected" + ("" if d.cable else " over Wi-Fi"),
+            "failed": f"That did not work. {d.text}".strip(),
+        }.get(d.state, "")
+
+    def _progress(self):
+        order = ("nophone", "trust", "devmode", "files")
+        state = self.direct.state
+        at = 0 if state == "replug" else order.index(state) if state in order else len(order) if state in ("preparing", "stream", "live") else -1
+        for i, (mark, extra) in enumerate(self.steps):
+            mark.set_label("✓" if i < at else str(i + 1))
+            (mark.add_css_class if i < at else mark.remove_css_class)("done")
+            if extra:
+                extra.set_visible(state == "files")
+
+    @property
+    def controlling(self):
+        return self.screen.hand is not None
+
+    def shaped(self, wide):
+        self.window.fit_phone(wide)
+        self.update()
+
+    def _flip(self):
+        hand = self.steer
+        hand.turn = (hand.turn + 1) % 3
+        hand.shape(self.screen.wide)
+        self.window.store.settings.put("direct_turn" if hand is self.touch else "turn", hand.turn)
+
+    def _other_way(self):
+        self.remote.release()
+        self.remote.other_way = not self.remote.other_way
+        self.window.store.settings.put("other_way", self.remote.other_way)
+        self.window.toast("Now using the " + ("second" if self.remote.other_way else "first") + " way to click.")
+
+    def setup(self):
+        self._setup_bluetooth() if self.direct.state in ("off", "missing", "old") else self._setup_direct()
+
+    def _sheet(self, title, steps, other):
+        rows, marks = box(V, css=["tile"], overflow=Gtk.Overflow.HIDDEN), []
+        for i, (head, text, *extra) in enumerate(steps):
+            if i:
+                rows.append(Gtk.Box(css_classes=["sep"]))
+            marks.append((label(str(i + 1), "step", xalign=.5, valign=Gtk.Align.START), extra[0] if extra else None))
+            rows.append(box(H, marks[-1][0], box(V, label(head, "tile-title"), label(text, "sub", wrap=True), *extra,
+                                                 hexpand=True, spacing=2), spacing=13, css=["row"]))
+        self.status = label("", "phone-status", xalign=.5, wrap=True, justify=Gtk.Justification.CENTER)
+        mine = self.status
+        sheet = self.window.open_sheet(box(V, Gtk.Box(css_classes=["grabber"], halign=Gtk.Align.CENTER),
+                                           label(title, "sheet-title", xalign=.5), rows, self.status, other,
+                                           css=["sheetbody"], spacing=14), title)
+
+        def closed(_sheet):
+            if self.status is mine:
+                self.status, self.steps = None, []
+        sheet.connect("closed", closed)
+        return marks
+
+    def _setup_direct(self):
+        """Three steps on the iPhone, once. They tick themselves off."""
+        load = Gtk.Button(label="Download (20 MB)", css_classes=["pill"], halign=Gtk.Align.START, margin_top=6, visible=False)
+
+        def download(_button):
+            self.window.store.settings.put("direct_files", True)
+            self.direct.send(files=1)
+        load.connect("clicked", download)
+        other = Gtk.Button(label="Use AirPlay and Bluetooth instead", css_classes=["plain"])
+        other.connect("clicked", lambda _b: self._setup_bluetooth())
+        self.steps = self._sheet("Connect your iPhone", (
+            ("Plug it in", "With a cable, and unlock it. Later, the same Wi-Fi is enough."),
+            ("Trust this computer", "Tap Trust on your iPhone and enter its passcode."),
+            ("Turn on Developer Mode", "Settings → Privacy & Security → Developer Mode, at the very bottom. "
+                                       "Your iPhone restarts and asks once more."),
+            ("Load Apple's developer files", "Once, from github.com/doronz88/DeveloperDiskImage. Apple signs them for your iPhone.",
+             load)), other)
+        self.update()
+
+    def _setup_bluetooth(self):
+        """Explains the two switches on the iPhone. The connection itself comes about by its own."""
+        other = Gtk.Button(label="No clicks? Try the other way", css_classes=["plain"])
+        other.connect("clicked", lambda _b: self._other_way())
+        self.steps = []
+        self._sheet("Control your iPhone", (
+                ("Start the picture", f"Open Control Center, tap Screen Mirroring ⧉ and choose “{self.mirror.name}”."),
+                ("Pair once", f"On your iPhone, open Settings → Bluetooth, tap “{self.mirror.name}” and compare the code."),
+                ("Turn on AssistiveTouch", "Settings → Accessibility → Touch → AssistiveTouch. A small pointer then follows your "
+                                           "mouse. Zoom is not needed, and Dwell Control should stay off."),
+                ("Click away", "Click to tap, drag to swipe, scroll, type. Right click holds, Ctrl+1 goes home, Ctrl+2 shows open apps.")), other)
+        self.update()
+
+    def _pair(self, name, code, answer):
+        d = Adw.AlertDialog(heading=f"Pair with “{name}”?", body=(
+            f"Only continue if your iPhone shows the same code:\n\n{code[:3]} {code[3:]}" if code else
+            "Only continue if you just tapped this computer on your iPhone."))
+        d.add_response("no", "Cancel")
+        d.add_response("yes", "Pair")
+        d.set_response_appearance("yes", Adw.ResponseAppearance.SUGGESTED)
+        d.set_close_response("no")
+        d.connect("response", lambda _d, r: answer(r == "yes"))
+        d.present(self.window)
 
     def _file(self, path):
         folder = os.path.basename(self.share.folder)
@@ -534,9 +759,18 @@ class PhonePage(Gtk.Box):
         self.window.open_sheet(body, "Files").connect("closed", lambda _s: self.share.stop())
 
     def open(self):
-        self.mirror.start()
+        self.opened = True
+        self.direct.start()
+        if not self.direct.on:
+            self.mirror.start()
+            self.remote.start()
 
     def close(self):
+        self.opened = False
+        self.touch.stop()
+        self.direct.stop()
+        self.hand.stop()
+        self.remote.stop()
         self.share.stop()
         self.mirror.stop()
 
@@ -610,10 +844,14 @@ class Window(Adw.ApplicationWindow):
         Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self._dark())
         self._dark()
         keys = Gtk.EventControllerKey()
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)      # before a focused button takes the space bar
         keys.connect("key-pressed", self._key)
+        keys.connect("key-released", lambda _c, _key, code, _mods: self.phone.device.key(code - 8, False)
+                     if self.phone.controlling else None)
+        self.connect("notify::is-active", lambda *_: self.is_active() or self.phone.device.release())
         self.add_controller(keys)
         store.watchers.append(self.update)
-        self.connect("notify::visible", lambda *_: (store.set_visible(self.get_visible()), self._receive()))
+        self.connect("notify::visible", lambda *_: self._receive())
         self.connect("notify::fullscreened", lambda *_: self._full())
         self.connect("close-request", self._closing)
         self.update()
@@ -627,7 +865,9 @@ class Window(Adw.ApplicationWindow):
 
     def _receive(self):
         """Nobody can mirror to this computer unless the iPhone page is on screen."""
-        if self.get_visible() and self.views.get_visible_child_name() == "phone":
+        phone_page = self.views.get_visible_child_name() == "phone"
+        self.store.set_visible(self.get_visible() and not phone_page)       # searching for AirPods would slow down the touches
+        if self.get_visible() and phone_page:
             self.phone.open()
         else:
             self.phone.close()
@@ -725,11 +965,11 @@ class Window(Adw.ApplicationWindow):
         on = Adw.StyleManager.get_default().get_dark()
         (self.add_css_class if on else self.remove_css_class)("dark")
 
-    def _key(self, _c, key, _code, mods):
+    def _key(self, _c, key, code, mods):
         if key == Gdk.KEY_F11 or key == Gdk.KEY_Escape and self.is_fullscreen():
             if self.is_fullscreen():
                 self.unfullscreen()
-            elif self.phone.mirror.state == "live":
+            elif self.phone.screen.paintable:
                 self.fullscreen()
             return True
         if mods & Gdk.ModifierType.CONTROL_MASK:
@@ -737,10 +977,22 @@ class Window(Adw.ApplicationWindow):
                 self.close()
             elif key == Gdk.KEY_q:
                 self.get_application().quit()
+            elif key in (Gdk.KEY_1, Gdk.KEY_2, Gdk.KEY_3, Gdk.KEY_4) and self.phone.controlling:
+                self.phone.device.release()
+                hand = self.phone.steer
+                (self.phone.device.home, hand.switcher, hand.notifications, hand.control_center)[key - Gdk.KEY_1]()
             else:
-                return False
+                return self._type(code, mods)
             return True
-        return False
+        return self._type(code, mods)
+
+    def _type(self, code, mods):
+        """What is typed over the picture goes to the iPhone."""
+        if not self.phone.controlling or self.sheet:
+            return False
+        kind = Gdk.ModifierType
+        self.phone.device.hold_modifiers(*(bool(mods & m) for m in (kind.CONTROL_MASK, kind.SHIFT_MASK, kind.ALT_MASK)))
+        return self.phone.device.key(code - 8, True)
 
     def toast(self, text):
         self.toasts.dismiss_all()

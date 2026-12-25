@@ -9,7 +9,7 @@ from . import audio, models, protocol as p
 from .head import Head
 from .link import Link
 
-DEFAULTS = {"appearance": "auto", "autopause": True, "duck": True, "notify": True, "background": True, "smart": False, "gestures": False, "card": True,
+DEFAULTS = {"appearance": "auto", "autopause": True, "duck": True, "notify": True, "background": True, "smart": False, "gestures": False, "card": True, "turn": 0, "other_way": False, "direct_turn": 0, "direct_files": False, "phone_volume": 1.0, "phone_muted": False,
             "selected": ""}
 
 

@@ -112,6 +112,7 @@ ICONS = {   # 24×24, "s" stroke / "f" fill
     "timer": "s M12 4.500a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 8.500V12.500l2.800 1.700M10 2.500h4",
     "cycle": "s M5 11a7 7 0 0 1 12.200-3.600L19 9.200M19 4.700v4.500h-4.500M19 13a7 7 0 0 1-12.200 3.600L5 14.800M5 19.300v-4.500h4.500",
     "swipe": "s M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4",
+    "mute": "f M5.500 9.500v5h3.300l5 4.200V5.300l-5 4.200z|s M4.500 4l15 16",
     "bell": "f M12 3.500a5.500 5.500 0 0 0-5.500 5.500c0 4.700-2 5.700-2 7.200h15c0-1.500-2-2.500-2-7.200A5.500 5.500 0 0 0 12 3.500zM9.700 17.700a2.400 2.400 0 0 0 4.600 0z",
     "info": "s M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 11.300v4.700M12 7.900v.1",
     "case": "f M7.500 5h9A4.500 4.500 0 0 1 21 9.500v.8H3v-.8A4.500 4.500 0 0 1 7.500 5zM3 11.700h18v2.800a4.500 4.500 0 0 1-4.500 4.500h-9A4.500 4.500 0 0 1 3 14.500z",
@@ -124,6 +125,10 @@ ICONS = {   # 24×24, "s" stroke / "f" fill
     "nod": "s M12 8.500a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM5 9a8 8 0 0 1 14 0M19.500 5.500L19 9l-3.500-.5",
     "wave": "s M4 10.500v3M8 7.500v9M12 4.500v15M16 7.500v9M20 10.500v3", "card": "s M6.500 4.500h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM8.500 15.500h7",
     "full": "s M14.500 4.500h5v5M9.500 19.500h-5v-5M19.500 4.500l-6 6M4.500 19.500l6-6", "swap": "s M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4",
+    "home": "s M4.5 11L12 4.500l7.500 6.500M6.500 9.500V18a1.500 1.500 0 0 0 1.500 1.500h8a1.500 1.500 0 0 0 1.500-1.500V9.500",
+    "apps": "s M9.500 7.500h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM4.500 15.500V6.500a2 2 0 0 1 2-2h9",
+    "flip": "s M4 12a8 8 0 0 1 14-5.300L20 9M20 4.500V9h-4.500M20 12a8 8 0 0 1-14 5.300L4 15M4 19.500V15h4.500",
+    "tap": "s M9.500 13V6.200a1.700 1.700 0 0 1 3.400 0V11l4.600 1a2 2 0 0 1 1.600 2.200l-.6 3.800a3 3 0 0 1-3 2.500h-3a3 3 0 0 1-2.500-1.300L6.500 14.500a1.500 1.500 0 0 1 2.300-1.900z",
     "keyboard": "s M4.500 6.500h15a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 16V8a1.500 1.500 0 0 1 1.500-1.500zM8.500 14.200h7M7 10.200v.1M10.300 10.200v.1M13.700 10.200v.1M17 10.200v.1",
 }
 
@@ -448,7 +453,58 @@ class Phone(Gtk.Widget):
         super().__init__(hexpand=True, css_classes=["iphone"])
         self.paintable, self.bare, self.wide, self.signals = None, False, False, []
         self.on_shape = lambda wide: None
+        self.pinches = False
+        self.hand, self.on_idle_click, self.area, self.mouse = None, lambda: None, (0, 0, 1, 1), (0, 0)
         GLib.timeout_add_seconds(5, self._clock)
+        drag = Gtk.GestureDrag(button=1)
+        drag.connect("drag-begin", self._press)
+        drag.connect("drag-update", lambda g, dx, dy: self.hand and self.hand.move(*self._spot(self.start[0] + dx, self.start[1] + dy)))
+        drag.connect("end", lambda *_: self.hand and self.hand.up())
+        self.add_controller(drag)
+        click = Gtk.GestureClick(button=0)
+        click.connect("pressed", self._other)
+        self.add_controller(click)
+        wheel = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.BOTH_AXES)
+        wheel.connect("scroll", self._wheel)
+        wheel.connect("scroll-end", lambda _c: self.hand and self.hand.let_go())
+        self.add_controller(wheel)
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion", self._hover)
+        self.add_controller(motion)
+
+    def _spot(self, x, y):
+        """Widget position -> fraction of the picture. The frame counts as its edge, so swipes can start there."""
+        ax, ay, w, h = self.area
+        return (x - ax) / w, (y - ay) / h
+
+    def _hover(self, _c, x, y):
+        self.mouse = (x, y)
+        if self.hand:
+            self.hand.hover(*self._spot(x, y))
+
+    def _press(self, _g, x, y):
+        self.start = (x, y)
+        if self.hand:
+            two = self.pinches and _g.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK
+            (self.hand.pinch if two else self.hand.down)(*self._spot(x, y))
+        elif self.paintable:
+            self.on_idle_click()
+
+    def _other(self, gesture, _n, x, y):
+        button = gesture.get_current_button()
+        if self.hand and button == 3:
+            self.hand.hold(*self._spot(x, y))
+        elif self.hand and button == 2:
+            self.hand.remote.home()
+
+    def _wheel(self, controller, dx, dy):
+        if not self.hand:
+            return False
+        if controller.get_unit() == Gdk.ScrollUnit.SURFACE:
+            self.hand.scroll(*self._spot(*self.mouse), dx / self.area[2], dy / self.area[3])
+        else:
+            self.hand.flick(*self._spot(*self.mouse), dx, dy)
+        return True
 
     def _clock(self):
         if not self.paintable and self.get_mapped():
@@ -489,6 +545,7 @@ class Phone(Gtk.Widget):
         s = min((w - 2 * pad) / pw, (h - 2 * pad) / ph)
         sw, sh = pw * s, ph * s
         x, y = (w - sw) / 2, (h - sh) / 2
+        self.area = (x, y, sw, sh)
         radius = 0 if self.bare else min(sw, sh) * .125
         screen = Graphene.Rect().init(x, y, sw, sh)
         if self.bare:

@@ -8,6 +8,7 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -34,9 +35,21 @@ class Mirror:
             self.state = state
             self.on_change()
 
+    @staticmethod
+    def decoder():
+        """iPhones do not say that their pictures come in order. Left alone, decoders hold back one or two of them."""
+        import gi
+        gi.require_version("Gst", "1.0")
+        from gi.repository import Gst
+        Gst.init(None)
+        for name in ("nvh264dec", "vah264dec"):         # only there if the graphics card can do it
+            if Gst.ElementFactory.find(name):
+                return name + " compliance=flexible"
+        return "avdec_h264" if Gst.ElementFactory.find("avdec_h264") else "decodebin"
+
     def command(self):
         return ["setpriv", "--pdeathsig", "TERM", "stdbuf", "-oL", "uxplay", "-n", self.name, "-nh",
-                "-s", "1920x1080@60", "-fps", "60", "-vsync", "no",
+                "-s", "1920x1080@60", "-fps", "60", "-vsync", "no", "-vd", self.decoder(),
                 "-vs", f"unixfdsink socket-path={self.path} sync=false async=false"]
 
     def start(self):
@@ -79,6 +92,7 @@ class Mirror:
 
     def _listen(self, proc):
         for line in proc.stdout:
+            print("uxplay:", line.rstrip(), file=sys.stderr, flush=True)
             found = re.search(r"connection request from (.+) \(\S+\) with deviceID", line)
             if found:
                 GLib.idle_add(self._named, proc, found[1])
