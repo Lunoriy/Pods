@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{name}}</title><style>
+:root{color-scheme:light dark;--t:#14151a;--d:#6a6d78;--c:#ffffffe6;--b:#f3f4fb;--l:#141e4617}
+@media(prefers-color-scheme:dark){:root{--t:#f6f7fb;--d:#a3a7b5;--c:#2c2f3cb8;--b:#0c0d12;--l:#ffffff17}}
+*{box-sizing:border-box}body{margin:0;padding:calc(env(safe-area-inset-top) + 34px) 20px 40px;font:17px -apple-system,system-ui,sans-serif;color:var(--t);
+background:radial-gradient(ellipse 90% 45% at 0 10%,#96d0ff88,transparent),radial-gradient(ellipse 90% 45% at 100% 15%,#d6beff88,transparent),var(--b);min-height:100vh}
+@media(prefers-color-scheme:dark){body{background:radial-gradient(ellipse 90% 45% at 0 10%,#2656a099,transparent),radial-gradient(ellipse 90% 45% at 100% 15%,#5c349688,transparent),var(--b)}}
+h1{font-size:34px;letter-spacing:-1px;margin:0 0 4px}p{color:var(--d);margin:0 0 22px}h2{font-size:17px;margin:0 0 12px}
+section{background:var(--c);border-radius:26px;padding:18px;margin-bottom:14px}
+.go{display:block;width:100%;border:0;border-radius:99px;padding:15px;font:600 17px -apple-system,system-ui,sans-serif;text-align:center;color:#fff;background:linear-gradient(#3da5ff,#0071f5)}
+.go:active{opacity:.7}input{display:none}textarea{width:100%;height:84px;border:0;border-radius:16px;padding:12px;font:inherit;color:inherit;background:var(--l);margin-bottom:12px;resize:none}
+.row{display:flex;justify-content:space-between;gap:12px;padding:13px 0;color:inherit;text-decoration:none;border-top:1px solid var(--l);overflow-wrap:anywhere}.row b{color:#0a84ff;font-weight:500}.none{margin:0}
+#s{height:6px;border-radius:9px;background:var(--l);margin-top:16px;overflow:hidden;display:none}#s i{display:block;height:100%;width:0;background:#34c759;transition:width .2s}#m{margin:12px 0 0;text-align:center}#m:empty{display:none}
+</style><h1>{{name}}</h1><p>Connected directly, no cloud.</p>
+<section><h2>Send to computer</h2><label class="go">Choose photos or files<input id="f" type="file" multiple></label><div id="s"><i></i></div><p id="m"></p></section>
+<section><h2>Text or link</h2><textarea id="t" placeholder="Paste here"></textarea><button class="go" id="b">Copy to clipboard</button></section>
+<section><h2>Get from computer</h2>{{files}}</section><script>
+const $=i=>document.getElementById(i),bar=$('s').firstChild;
+const put=(f,on)=>new Promise((ok,no)=>{const x=new XMLHttpRequest;x.open('POST','file');x.setRequestHeader('X-Name',encodeURIComponent(f.name));
+x.upload.onprogress=e=>on(e.loaded/e.total);x.onload=()=>x.status==200?ok():no(x.responseText);x.onerror=()=>no();x.send(f)});
+$('f').onchange=async e=>{const l=[...e.target.files];if(!l.length)return;$('s').style.display='block';try{for(let i=0;i<l.length;i++){$('m').textContent=`${i+1} of ${l.length}`;
+await put(l[i],p=>bar.style.width=(i+p)/l.length*100+'%')}$('m').textContent='Done ✓'}catch(x){$('m').textContent=x||'That did not work. Is Pods still open?'}e.target.value=''};
+$('b').onclick=async()=>{const v=$('t').value;if(!v)return;try{const r=await fetch('text',{method:'POST',body:v});$('b').textContent=r.ok?'Copied ✓':'Too long'}catch{$('b').textContent='Unreachable'}setTimeout(()=>$('b').textContent='Copy to clipboard',1800)};
+</script></html>
