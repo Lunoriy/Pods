@@ -37,8 +37,8 @@ named `<model>-hero.png`, `-left.png`, `-right.png`, `-case.png` (model: `1`, `2
 
 - The file exchange page is unencrypted HTTP on your local network and only reachable while its sheet is open.
 - While the iPhone tab is open, devices on your network can mirror to this computer.
-- Verified on real hardware: battery reading on AirPods 5, head gestures, the locating sound and mirroring from a real
-  iPhone. Mode switching has not been verified yet.
+- Verified on real hardware: battery reading on AirPods 5, mode switching, head gestures, the locating sound and
+  mirroring from a real iPhone.
 - Protocol knowledge comes from the LibrePods documentation.
 
 Independent project, not affiliated with or endorsed by Apple. AirPods and iPhone are trademarks of Apple Inc.
