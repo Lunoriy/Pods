@@ -28,7 +28,7 @@ if [ "${1:-}" = "--direct" ]; then      # a Python folder of its own, nothing is
 fi
 cat > "$bin/pods" <<EOF
 #!/bin/sh
-PYTHONPATH="$app" exec python3 -m pods "\$@"
+PYTHONPATH="$app" exec python3 -P -m pods "\$@"
 EOF
 chmod +x "$bin/pods"
 cat > "$desktop" <<EOF
