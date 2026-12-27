@@ -9,8 +9,8 @@ from . import audio, models, protocol as p
 from .head import Head
 from .link import Link
 
-DEFAULTS = {"appearance": "auto", "autopause": True, "duck": True, "notify": True, "background": True, "smart": False, "gestures": False, "card": True, "turn": 0, "other_way": False, "direct_turn": 0, "direct_files": False, "phone_volume": 1.0, "phone_muted": False,
-            "selected": ""}
+DEFAULTS = {"look": "glass", "autopause": True, "duck": True, "notify": True, "background": True, "smart": False, "gestures": False, "card": True, "turn": 0, "other_way": False, "direct_turn": 0, "direct_files": False, "phone_volume": 1.0, "phone_muted": False,
+            "selected": "", "desk": False, "desk_key": ""}
 
 
 class Settings(dict):
@@ -27,6 +27,7 @@ class Settings(dict):
         self[key] = value
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         with open(self.path + ".tmp", "w") as f:
+            os.fchmod(f.fileno(), 0o600)            # holds the key for remote control
             json.dump(dict(self), f, indent=1)
         os.replace(self.path + ".tmp", self.path)
 

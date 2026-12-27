@@ -4,9 +4,9 @@ set -eu
 cd "$(dirname "$0")"
 id=io.github.pods.Pods
 data="${XDG_DATA_HOME:-$HOME/.local/share}"; bin="$HOME/.local/bin"
-app="$data/pods-airpods"; icon="$data/icons/hicolor/512x512/apps/$id.png"; desktop="$data/applications/$id.desktop"
+app="$data/pods-airpods"; icon="$data/icons/hicolor/512x512/apps/$id.png"; desktop="$data/applications/$id.desktop"; svg="$data/icons/hicolor/scalable/apps/$id.svg"
 if [ "${1:-}" = "--remove" ]; then
-  rm -rf "${app:?}/pods" "${app:?}/direct"; rm -f "$bin/pods" "$icon" "$desktop" "$HOME/.config/autostart/$id.desktop"
+  rm -rf "${app:?}/pods" "${app:?}/direct"; rm -f "$bin/pods" "$icon" "$svg" "$desktop" "$HOME/.config/autostart/$id.desktop"
   echo "Pods was removed."; exit 0
 fi
 python3 -c 'import gi; gi.require_version("Adw","1"); from gi.repository import Adw' || {
@@ -15,6 +15,7 @@ if [ -e "$bin/pods" ] && ! grep -q pods-airpods "$bin/pods"; then echo "$bin/pod
 mkdir -p "$app" "$bin" "$(dirname "$icon")" "$(dirname "$desktop")"
 rm -rf "${app:?}/pods"; cp -r pods "$app/pods"
 cp pods/assets/icon.png "$icon"
+mkdir -p "$(dirname "$svg")"; cp pods/assets/icon.svg "$svg"
 if [ "${1:-}" = "--direct" ]; then      # a Python folder of its own, nothing is added to the system
   want=pymobiledevice3==11.84.0         # direct_helper.py uses its insides, so exactly this version
   if command -v uv >/dev/null; then

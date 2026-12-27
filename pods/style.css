@@ -198,3 +198,44 @@ button.puck.on, button.puck.on:hover { background: var(--red); color: #fff; }
 button.puck.moon, button.puck.moon:hover { background: #5e5ce6; color: #fff; }
 .puck-name { font-size: 12px; font-weight: 500; color: var(--dim); }
 popover.sound scale.thick > trough { box-shadow: none; background: var(--fill); }
+
+/* ---- glass: the usual look. The desktop blurs what is behind the window, these are only the shapes on top ---- */
+window.pods.glass {
+  --blue: #99cbff; --green: #6fe3a1; --red: #ff8f86; --tile: rgba(255,255,255,.085); --solid: #1a1f2d; --page: transparent;
+  --text: #ffffff; --dim: rgba(255,255,255,.70); --faint: rgba(255,255,255,.50); --line: rgba(255,255,255,.09); --edge: rgba(255,255,255,.12);
+  --press: rgba(255,255,255,.09); --fill: rgba(255,255,255,.15); --face: rgba(255,255,255,.12); --lift: rgba(0,6,24,.10);
+  --glass: rgba(255,255,255,.12); --glass2: rgba(255,255,255,.22); --rim: rgba(255,255,255,.10); --shine: rgba(255,255,255,.24); --drop: rgba(0,6,24,.10);
+  --pane: linear-gradient(160deg, rgba(255,255,255,.24), rgba(255,255,255,.08)); --panerim: inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.4);
+  background-color: rgba(14,18,28,.20); background-image: none; border-radius: 15px; }
+window.pods.glass.solid { background-color: #1b2130; }          /* no desktop that blurs */
+window.pods.glass.maximized, window.pods.glass.fullscreen { border-radius: 0; }
+window.pods.glass.greeting { border-radius: 34px; }
+.glass .bar { padding: 10px 12px 6px 12px; }
+.glass .bar.under { background: none; }
+.glass .tile, .glass button.cc, .glass button.scene, .glass button.tool, .glass menubutton.tool > button, .glass .player, .glass .search {
+  background: linear-gradient(170deg, rgba(255,255,255,.12), rgba(255,255,255,.055)); border: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 1px 0 rgba(255,255,255,.26); }
+.glass button.cc:hover, .glass button.scene:hover, .glass button.tool:hover, .glass menubutton.tool > button:hover { background: rgba(255,255,255,.17); }
+.glass .tile .tile, .glass .sheetbody .tile { box-shadow: inset 0 0 0 1px rgba(255,255,255,.09), inset 0 1px 0 rgba(255,255,255,.2); }
+.glass .badge, .glass .badge.blue, .glass .badge.green, .glass .badge.red, .glass .badge.orange, .glass .badge.pink, .glass .badge.indigo, .glass .badge.teal, .glass .badge.gray,
+.glass .cover.blank { background: var(--pane); box-shadow: var(--panerim); color: #fff; }
+.glass .tile-face { background: var(--pane); box-shadow: var(--panerim); }
+.glass button.cc.on .tile-face, .glass button.mode.on .mode-face, .glass button.scene.on { background: rgba(255,255,255,.93); color: #12161f; box-shadow: none; }
+.glass button.mode.on .mode-label { color: #fff; }
+window.pods.glass button.pill, window.pods.glass button.pill:hover { background: rgba(255,255,255,.92); color: #12161f; box-shadow: none; }
+window.pods.glass button.pill:hover { background: #fff; }
+window.pods.glass button.pill.quiet, window.pods.glass button.pill.quiet:hover { background: var(--fill); color: #fff; }
+window.pods.glass button.pill:disabled { background: var(--fill); color: var(--dim); }
+window.pods.glass button.chip.on, window.pods.glass button.small.play { background: rgba(255,255,255,.92); color: #12161f; box-shadow: none; }
+window.pods.glass button.small.danger:hover { background: rgba(255,110,100,.85); }
+.glass .step, .glass .on .tick { background: #99cbff; color: #12161f; } .glass .step.done { background: var(--green); }
+window.pods.glass switch:checked { background: rgba(153,203,255,.85); }
+.glass button.puck:active, .glass button.puck.moon, .glass button.puck.moon:hover { background: rgba(255,255,255,.92); color: #12161f; }
+.glass button.puck.on, .glass button.puck.on:hover { background: rgba(255,110,100,.85); }
+window.pods.glass scale.thick > trough { background: rgba(255,255,255,.10); box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 1px 0 rgba(255,255,255,.22); }
+window.pods.glass scale.thick > trough > highlight { background: rgba(255,255,255,.92); }
+.glass .volume-icon { color: #12161f; }
+window.pods.glass dialog > floating-sheet > sheet, window.pods.glass dialog > bottom-sheet > sheet, window.pods.glass dialog bottom-sheet > sheet { background: rgba(24,30,46,.98); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 -10px 50px rgba(0,6,24,.35); }
+window.pods.glass dialog.alert button.suggested-action, window.pods.glass dialog.alert button.suggested { background: rgba(255,255,255,.92); color: #12161f; }
+.glass .banner { background: rgba(255,200,110,.18); }
+.glass .gallery, .glass .postershadow, .glass .iphone { filter: drop-shadow(0 14px 18px rgba(0,6,24,.34)); }
+.glass .bone { background: rgba(255,255,255,.13); }

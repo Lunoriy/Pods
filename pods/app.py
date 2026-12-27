@@ -8,6 +8,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import APP_ID, VERSION, protocol as p  # noqa: E402
+from .desk import Desk  # noqa: E402
 from .store import Settings, Store  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -46,9 +47,10 @@ class App(Adw.Application):
             self.store = Store(settings, DemoBluez, DemoLink, media=DemoMedia)
         else:
             self.store = Store(Settings())
+        self.desk = Desk(self.store.settings, self._desk_changed, self._desk_guest)
         self.store.on_notify = self.notify_user
         self.store.on_error = self.error
-        self.set_appearance(self.store.settings["appearance"], False)
+        self.set_appearance(self.store.settings["look"], False)
         GLib.timeout_add_seconds(3, lambda: self.store.refresh_audio() if self.store.visible or
                                  self.store.active() else True)
         self.hold()
@@ -57,6 +59,8 @@ class App(Adw.Application):
         args = parser().parse_args(line.get_arguments()[1:])
         if args.mode or args.battery:
             return self._remote(line, args)
+        if self.store.settings["desk"] and not self.demo:
+            self.desk.start()
         if not args.background:
             self.show()
         return 0
@@ -64,6 +68,7 @@ class App(Adw.Application):
     def do_shutdown(self):
         if self.window:
             self.window.phone.close()
+        self.desk.stop()
         Adw.Application.do_shutdown(self)
 
     def do_activate(self):
@@ -78,6 +83,13 @@ class App(Adw.Application):
             from .window import Window
             self.window = Window(self, self.store)
         self.window.present()
+
+    def _desk_changed(self):
+        if self.window:
+            self.window.phone.desk_changed()
+
+    def _desk_guest(self):
+        self.notify_user("desk", "An iPhone is using this computer", "Not you? Open Pods, iPhone, and ask for a new code.")
 
     def _remote(self, line, args):
         """Shortcut commands. A fresh process first needs a moment to reach the AirPods."""
@@ -114,10 +126,14 @@ class App(Adw.Application):
         return 0
 
     def set_appearance(self, value, save=True):
-        scheme = {"light": Adw.ColorScheme.FORCE_LIGHT, "dark": Adw.ColorScheme.FORCE_DARK}
-        Adw.StyleManager.get_default().set_color_scheme(scheme.get(value, Adw.ColorScheme.DEFAULT))
+        self.look = value
+        scheme = {"light": Adw.ColorScheme.FORCE_LIGHT, "auto": Adw.ColorScheme.DEFAULT}
+        Adw.StyleManager.get_default().set_color_scheme(scheme.get(value, Adw.ColorScheme.FORCE_DARK))
+        from .widgets import dress
+        for w in self.get_windows():
+            dress(w)
         if save:
-            self.store.settings.put("appearance", value)
+            self.store.settings.put("look", value)
 
     def notify_user(self, kind, title, text):
         if kind == "connected":

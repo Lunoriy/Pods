@@ -6,6 +6,10 @@ AirPods control for Linux with an iOS-style interface, plus iPhone screen mirror
 
 <br clear="left">
 
+| AirPods | Controls | iPhone |
+| --- | --- | --- |
+| ![AirPods](images/home.jpg) | ![Controls](images/controls.jpg) | ![iPhone](images/iphone.jpg) |
+
 ## Features
 
 - Detects the model from its Bluetooth product ID
@@ -14,7 +18,8 @@ AirPods control for Linux with an iOS-style interface, plus iPhone screen mirror
 - Head gestures (nod to pause, shake to skip), locate a bud by sound, estimated time left
 - iPhone screen mirroring through UxPlay, and file/text exchange through a QR code
 - Control the iPhone with mouse and keyboard, directly over cable or Wi-Fi (iOS 27), or over AirPlay and Bluetooth
-- Light and dark mode
+- The other way round: see and control this computer in the browser of the iPhone, with a code to scan
+- Glass, light and dark look. The blur behind the glass comes from a desktop that provides it, such as [liquid-glass](https://github.com/Lunoriy/liquid-glass)
 
 ## Install
 
@@ -68,6 +73,7 @@ named `<model>-hero.png`, `-left.png`, `-right.png`, `-case.png` (model: `1`, `2
 ## Notes
 
 - The file exchange page is unencrypted HTTP on your local network and only reachable while its sheet is open.
+- "This computer on your iPhone" is unencrypted HTTP on your local network too. Whoever has the code controls the computer: use it at home only, never open the port to the internet. It runs while its sheet is open, or always if you switch that on.
 - While the iPhone tab is open, devices on your network can mirror to this computer.
 - Verified on real hardware: battery reading on AirPods 5, mode switching, head gestures, the locating sound and
   mirroring from a real iPhone.

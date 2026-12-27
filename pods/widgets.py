@@ -4,7 +4,7 @@ import math
 import os
 
 import cairo
-from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Graphene, Gsk, Gtk, Pango, PangoCairo
+from gi.repository import Gio, Adw, Gdk, GdkPixbuf, GLib, Graphene, Gsk, Gtk, Pango, PangoCairo
 
 from . import protocol as p
 
@@ -47,6 +47,16 @@ def picture(name, width, height):
 
 def dark():
     return Adw.StyleManager.get_default().get_dark()
+
+
+def dress(window):
+    """Puts the chosen look on a window. Without a desktop that blurs (github.com/Lunoriy/liquid-glass) the glass gets a solid ground."""
+    look = window.get_application().look
+    source = Gio.SettingsSchemaSource.get_default()
+    shell = source and source.lookup("org.gnome.shell", True)
+    blurs = any(x.startswith(("glas@", "liquid-glass@")) for x in Gio.Settings.new("org.gnome.shell").get_strv("enabled-extensions")) if shell else False
+    for css, on in (("glass", look == "glass"), ("solid", not blurs), ("dark", Adw.StyleManager.get_default().get_dark())):
+        (window.add_css_class if on else window.remove_css_class)(css)
 
 
 def person(cr, s=1.0):
@@ -125,6 +135,7 @@ ICONS = {   # 24×24, "s" stroke / "f" fill
     "nod": "s M12 8.500a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM5 9a8 8 0 0 1 14 0M19.500 5.500L19 9l-3.500-.5",
     "wave": "s M4 10.500v3M8 7.500v9M12 4.500v15M16 7.500v9M20 10.500v3", "card": "s M6.500 4.500h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM8.500 15.500h7",
     "full": "s M14.500 4.500h5v5M9.500 19.500h-5v-5M19.500 4.500l-6 6M4.500 19.500l6-6", "swap": "s M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4",
+    "screen": "s M5 4.500h14a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500H5a1.500 1.500 0 0 1-1.500-1.500V6A1.500 1.500 0 0 1 5 4.500zM12 15.500V19M8.500 19.500h7",
     "home": "s M4.5 11L12 4.500l7.500 6.500M6.500 9.500V18a1.500 1.500 0 0 0 1.500 1.500h8a1.500 1.500 0 0 0 1.500-1.500V9.500",
     "apps": "s M9.500 7.500h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM4.500 15.500V6.500a2 2 0 0 1 2-2h9",
     "flip": "s M4 12a8 8 0 0 1 14-5.300L20 9M20 4.500V9h-4.500M20 12a8 8 0 0 1-14 5.300L4 15M4 19.500V15h4.500",
@@ -578,7 +589,9 @@ class Phone(Gtk.Widget):
         rounded(cr, x + w * .35, y + h * .014, w * .3, w * .088, w)
         cr.fill()
         now = GLib.DateTime.new_now_local()
-        for text, size, top, weight, alpha in ((now.format("%A, %-d. %B"), .052, .1, Pango.Weight.SEMIBOLD, .92),
+        days, months = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday", "January February March April May June July August September October November December"
+        day = f"{days.split()[now.get_day_of_week() - 1]}, {months.split()[now.get_month() - 1]} {now.get_day_of_month()}"
+        for text, size, top, weight, alpha in ((day, .052, .1, Pango.Weight.SEMIBOLD, .92),
                                                (now.format("%H:%M"), .25, .128, Pango.Weight.BOLD, .96)):
             layout = self.create_pango_layout(text)
             font = Pango.FontDescription()
@@ -696,7 +709,7 @@ class Selector(Gtk.Overlay):
         self.track.queue_draw()
 
     def _draw(self, _a, cr, w, h):
-        d, big = dark(), h > 50
+        d, big, clear = dark(), h > 50, self.get_root().has_css_class("glass")
         cr.set_source_rgba(*((1, 1, 1, .075) if d else (0, 0, 0, .05)))
         rounded(cr, 0, 0, w, h, 20 if big else h / 2)
         cr.fill()
@@ -706,9 +719,9 @@ class Selector(Gtk.Overlay):
         seg = (w - 2 * gap) / len(self.items)
         x, ih, r = gap + self.pos * seg, h - 2 * gap, 16 if big else h / 2 - gap
         for i, a in ((4, .015), (3, .02), (2, .03), (1, .05)):
-            cr.set_source_rgba(0, 0, 0, a * (2 if d else 1))
+            cr.set_source_rgba(0, 0, 0, 0 if clear else a * (2 if d else 1))
             rounded(cr, x - i / 2, gap + .5, seg + i, ih + i / 2, r)
             cr.fill()
-        cr.set_source_rgb(*((.36, .36, .38) if d else (1, 1, 1)))
+        cr.set_source_rgba(*((1, 1, 1, .22) if clear else (.36, .36, .38, 1) if d else (1, 1, 1, 1)))
         rounded(cr, x, gap, seg, ih, r)
         cr.fill()

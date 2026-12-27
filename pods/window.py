@@ -4,7 +4,7 @@ import time
 from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk, Pango
 
 from . import audio, direct, phone, protocol as p, remote
-from .widgets import Backdrop, Code, Gallery, Icon, Modes, Phone, Ring, Selector, glyph, picture, tint
+from .widgets import Backdrop, Code, Gallery, Icon, Modes, Phone, Ring, Selector, glyph, picture, tint, dress
 
 MODE_NAMES = {p.OFF: "Off", p.TRANSPARENCY: "Transparency", p.ADAPTIVE: "Adaptive", p.ANC: "Noise Cancel­lation"}
 SHORT = {**MODE_NAMES, p.ANC: "ANC"}
@@ -162,8 +162,8 @@ class Controls(Page):
         self.append(self._grid(first))
 
         look = Selector(lambda v: (app.set_appearance(v), store.changed()), 36, "look")
-        look.fill([("auto", "Automatic", None), ("light", "Light", None), ("dark", "Dark", None)])
-        self.refreshers.append(lambda: look.select(store.settings["appearance"]))
+        look.fill([("glass", "Glass", None), ("auto", "Auto", None), ("light", "Light", None), ("dark", "Dark", None)])
+        self.refreshers.append(lambda: look.select(store.settings["look"]))
         self.append(look)
 
         if not m.headset:
@@ -317,7 +317,7 @@ class HomePage(Page):
     def __init__(self, window, pod):
         super().__init__(window, pod)
         m, store = pod.model, self.store
-        self.set_margin_top(56)
+        self.set_margin_top(6)
 
         # name, status, product
         self.name = label("", "hero-name", ellipsize=Pango.EllipsizeMode.END)
@@ -500,7 +500,9 @@ class PhonePage(Gtk.Box):
         self.flip = icon_button("flip", "Clicks land on the wrong side? Turn them around", self._flip, "tool")
         self.full = icon_button("full", "Full screen (F11)", window.fullscreen, "tool")
         send = icon_button("swap", "Send files", self.exchange, "tool")
-        self.actions = box(H, self.control, self.home, self.apps, self.bell, self.center, self.loud, self.flip, self.help, self.full, send, spacing=8, halign=Gtk.Align.CENTER)
+        self.reverse = icon_button("screen", "Use this computer from your iPhone", self.desk_sheet, "tool")
+        self.desk_label = None
+        self.actions = box(H, self.control, self.home, self.apps, self.bell, self.center, self.loud, self.flip, self.help, self.full, send, self.reverse, spacing=8, halign=Gtk.Align.CENTER)
         for w in (self.head, self.screen, self.actions):
             self.append(w)
         self.update()
@@ -764,6 +766,50 @@ class PhonePage(Gtk.Box):
                    offered, pick, css=["sheetbody"], spacing=14)
         self.window.open_sheet(body, "Files").connect("closed", lambda _s: self.share.stop())
 
+    # -- the other way round
+    def desk_changed(self):
+        desk = self.window.get_application().desk
+        (self.reverse.add_css_class if desk.guest else self.reverse.remove_css_class)("on")
+        if self.desk_label:
+            self.desk_label.set_label({"live": "✓ Your iPhone is connected", "waiting": "Waiting for your iPhone …",
+                                       "offline": "No local network found, or the port is taken."}.get(desk.state, ""))
+            if desk.url != self.desk_url:
+                self.desk_url = desk.url
+                code = phone.qr(desk.url) if desk.url else None
+                self.desk_code.set_child(Code(code) if code else label(desk.url or "", "sub", selectable=True, wrap=True))
+
+    def desk_sheet(self):
+        """This computer on the iPhone. Reachable while the sheet is open, or always if wanted."""
+        app = self.window.get_application()
+        desk, settings = app.desk, self.window.store.settings
+        self.desk_code, self.desk_url = Adw.Bin(), None
+        self.desk_label = mine = label("", "phone-status", xalign=.5, wrap=True, justify=Gtk.Justification.CENTER)
+        always = Gtk.Switch(active=settings["desk"])
+
+        def switched(switch, _p):
+            settings.put("desk", switch.get_active())
+            if switch.get_active() and not app.demo:
+                app.set_autostart(True)
+        always.connect("notify::active", switched)
+        renew = Gtk.Button(label="New code, lock out old ones", css_classes=["plain"])
+        renew.connect("clicked", lambda _b: desk.renew())
+        body = box(V, Gtk.Box(css_classes=["grabber"], halign=Gtk.Align.CENTER),
+                   label("This computer on your iPhone", "sheet-title", xalign=.5), self.desk_code, self.desk_label,
+                   label("Scan with your iPhone camera. See the screen, tap, type, or shut the computer down. "
+                         "Share → Add to Home Screen makes it an app. Keep the code to yourself: it opens this computer.",
+                         "sub", xalign=.5, wrap=True, justify=Gtk.Justification.CENTER),
+                   box(V, Row("Always reachable", "Also when this is closed. Pods then starts with the computer.", always, "screen"),
+                       css=["tile"]), renew, css=["sheetbody"], spacing=14)
+
+        def closed(_s):
+            if self.desk_label is mine:
+                self.desk_label = None
+                if not settings["desk"]:
+                    desk.stop()
+        self.window.open_sheet(body, "This computer").connect("closed", closed)
+        desk.start()
+        self.desk_changed()
+
     def open(self):
         self.opened = True
         self.direct.start()
@@ -786,8 +832,7 @@ class Card(Gtk.Window):
 
     def __init__(self, app, pod):
         super().__init__(application=app, title="AirPods connected", decorated=False, resizable=False, css_classes=["pods", "greeting"])
-        if Adw.StyleManager.get_default().get_dark():
-            self.add_css_class("dark")
+        dress(self)
         m = pod.model
         self.set_size_request(400, -1)
         gallery = Gallery(SPIN.get(m.art), [] if SPIN.get(m.art) else [f"{m.art}-hero"], 320, 170)
@@ -817,24 +862,20 @@ class Window(Adw.ApplicationWindow):
         self.set_default_size(*self.normal)
         self.store, self.home, self.sheet, self.panel = store, None, None, None
 
-        self.lights = box(H, spacing=8, css=["lights"], valign=Gtk.Align.CENTER)
-        for css, sign, tip, fn in (("close", "×", "Close", self.close), ("mini", "−", "Minimize", self.minimize),
-                                   ("zoom", "+", "Maximize", self._zoom)):
-            b = Gtk.Button(css_classes=["light", css], tooltip_text=tip, child=Gtk.Label(label=sign), valign=Gtk.Align.CENTER)
-            b.connect("clicked", lambda _b, fn=fn: fn())
-            self.lights.append(b)
         self.tabs = Selector(self.go, 34, "look")
         self.tabs.set_size_request(172, -1)
         self.tabs.set_valign(Gtk.Align.CENTER)
         self.tabs.fill([("pods", "AirPods", None), ("phone", "iPhone", None)])
         self.tabs.select("pods", False)
         self.more = icon_button("sliders", "Controls", self.controls)
-        self.bar = Gtk.CenterBox(css_classes=["bar"], start_widget=self.lights, center_widget=self.tabs, end_widget=self.more)
+        self.bar = Gtk.CenterBox(css_classes=["bar"], start_widget=self.more, center_widget=self.tabs,
+                                 end_widget=Gtk.WindowControls(side=Gtk.PackType.END, valign=Gtk.Align.CENTER))
 
         self.body = Adw.Bin()
         self.scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
                                            child=Adw.Clamp(maximum_size=480, child=self.body))
         self.scroller.get_vadjustment().connect("value-changed", lambda *_: self._edge())
+        self.scroller.set_margin_top(50)            # nothing scrolls below the bar, the window is transparent
         self.phone = PhonePage(self)
         self.views = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT, transition_duration=340)
         self.views.add_named(self.scroller, "pods")
@@ -968,8 +1009,7 @@ class Window(Adw.ApplicationWindow):
         self.unmaximize() if self.is_maximized() else self.maximize()
 
     def _dark(self):
-        on = Adw.StyleManager.get_default().get_dark()
-        (self.add_css_class if on else self.remove_css_class)("dark")
+        dress(self)
 
     def _key(self, _c, key, code, mods):
         if key == Gdk.KEY_F11 or key == Gdk.KEY_Escape and self.is_fullscreen():
