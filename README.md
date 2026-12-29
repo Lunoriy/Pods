@@ -32,7 +32,6 @@ Requires `python-gobject`, `libadwaita`, `bluez`, `libpulse`. Optional: `uxplay`
 ```
 
 `pods --demo` runs with simulated AirPods. Shortcuts: `pods --mode next|anc|transparency|adaptive|off`, `pods --battery`.
-Tests: `python3 -m unittest discover -s tests`
 
 ## Controlling the iPhone directly
 
